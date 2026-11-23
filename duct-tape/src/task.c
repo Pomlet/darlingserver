@@ -24,6 +24,8 @@
 
 task_t kernel_task = NULL;
 
+static uint64_t audit_token_version = 0;
+
 void dtape_task_init(void) {
 	// this will assign to kernel_task
 	dserver_rpc_architecture_t arch = dserver_rpc_architecture_invalid;
@@ -119,6 +121,16 @@ dtape_task_t* dtape_task_create(dtape_task_t* parent_task, uint32_t nsid, void* 
 	}
 
 	task->xnu_task.audit_token.val[5] = task->saved_pid;
+
+	if (nsid != 0) {
+		// Fork and exec both create a task. Never inherit the parent's image version
+		// or reuse a version while tokens from an earlier task may still exist.
+		uint64_t version = os_atomic_inc(&audit_token_version, relaxed);
+		if (version > UINT32_MAX) {
+			panic("Audit token versions exhausted");
+		}
+		task->xnu_task.audit_token.val[7] = (uint32_t)version;
+	}
 
 	if (architecture == dserver_rpc_architecture_x86_64 || architecture == dserver_rpc_architecture_arm64) {
 		task_set_64Bit_addr(&task->xnu_task);

@@ -113,6 +113,8 @@ namespace DarlingServer {
 		pid_t _nspid;
 		EternalID _eid;
 		std::shared_ptr<FD> _pidfd;
+		std::shared_ptr<FD> _kernelPidfd;
+		std::shared_ptr<FD> _memoryIdentity;
 		mutable std::shared_mutex _rwlock;
 		std::unordered_map<uint64_t, std::weak_ptr<Thread>> _threads;
 		std::string _cachedVchrootPath;
@@ -243,7 +245,7 @@ namespace DarlingServer {
 		 * Handles a check-in from this process's image. `isFork` is set by a new child after fork();
 		 * only that check-in ends its parent's wait in fork().
 		 */
-		void notifyCheckin(Architecture architecture, bool isFork);
+		int notifyCheckin(Architecture architecture, bool isFork);
 		void setPendingReplacement();
 
 		void registerKqchan(std::shared_ptr<Kqchan> kqchan);

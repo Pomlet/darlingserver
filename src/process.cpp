@@ -35,8 +35,11 @@
 #include <cstring>
 
 #include <sys/mman.h>
-#include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <fcntl.h>
+#include <poll.h>
+#include <limits>
+#include <sys/ioctl.h>
 #include <linux/fs.h>
 #include <atomic>
 #include <algorithm>
@@ -45,6 +48,41 @@
 #include "procmap-query.h"
 
 static DarlingServer::Log processLog("process");
+
+// A proc mem FD pins its mm_struct, not its pages. At an invalid user address,
+// EIO means that MM is live; EOF means its last user has gone (exec or exit).
+// No process contents are read by this probe. See Linux fs/proc/base.c mem_rw.
+static int memoryIdentityState(int descriptor) {
+	char unused;
+	ssize_t result;
+	do {
+		result = pread64(descriptor, &unused, 1, std::numeric_limits<off64_t>::max());
+	} while (result < 0 && errno == EINTR);
+	if (result == 0) {
+		return 0;
+	}
+	if (result < 0 && errno == EIO) {
+		return 1;
+	}
+	return result < 0 ? -errno : -EPROTO;
+}
+
+static int kernelProcessState(int descriptor) {
+	struct pollfd lifetime = { descriptor, POLLIN, 0 };
+	int result;
+	do {
+		result = poll(&lifetime, 1, 0);
+	} while (result < 0 && errno == EINTR);
+	return result < 0 ? -errno : result == 0 ? 1 : 0;
+}
+
+static std::shared_ptr<DarlingServer::FD> openMemoryIdentity(pid_t pid) {
+	int descriptor = open(("/proc/" + std::to_string(pid) + "/mem").c_str(), O_RDONLY | O_CLOEXEC);
+	if (descriptor < 0) {
+		throw std::system_error(errno, std::generic_category(), "Cannot open process MM reference");
+	}
+	return std::make_shared<DarlingServer::FD>(descriptor);
+}
 
 DarlingServer::Process::Process(ID id, NSID nsid, Architecture architecture, int pipe, bool forkChild):
 	_pid(id),
@@ -57,6 +95,28 @@ DarlingServer::Process::Process(ID id, NSID nsid, Architecture architecture, int
 	}
 
 	_pidfd = std::make_shared<FD>(pidfd);
+
+	// A client-supplied lifetime pipe is still used by the existing monitor, but
+	// it is not proof of Linux process lifetime or exec.
+	if (pipe < 0) {
+		_kernelPidfd = _pidfd;
+	} else {
+		int kernelPidfd = syscall(SYS_pidfd_open, _pid, 0);
+		if (kernelPidfd >= 0) {
+			_kernelPidfd = std::make_shared<FD>(kernelPidfd);
+		}
+	}
+	if (_kernelPidfd) {
+		try {
+			auto identity = openMemoryIdentity(_pid);
+			if (memoryIdentityState(identity->fd()) == 1) {
+				_memoryIdentity = std::move(identity);
+			}
+		} catch (const std::system_error&) {
+			// The current task can still run, but exec identity replacement will
+			// fail closed if proc permissions or kernel support are unavailable.
+		}
+	}
 
 	// we could use stat instead of status, but it's more complicated with comm potentially getting in the way of parsing (it can include whitespace and parentheses)
 	std::ifstream statusFile("/proc/" + std::to_string(id) + "/status");
@@ -328,13 +388,46 @@ bool DarlingServer::Process::writeMemory(uintptr_t remoteAddress, const void* lo
 	return _readOrWriteMemory(true, remoteAddress, const_cast<void*>(localBuffer), length, errorCode);
 };
 
-void DarlingServer::Process::notifyCheckin(Architecture architecture, bool isFork) {
+int DarlingServer::Process::notifyCheckin(Architecture architecture, bool isFork) {
 	std::unique_lock lock(_rwlock);
 
 	bool didExec = _pendingReplacement;
 
 	if (didExec) {
 		// exec case
+		if (!_kernelPidfd || !_memoryIdentity) {
+			return -ENOTSUP;
+		}
+		int state = kernelProcessState(_kernelPidfd->fd());
+		if (state != 1) {
+			return state < 0 ? state : -ESRCH;
+		}
+
+		state = memoryIdentityState(_memoryIdentity->fd());
+		if (state != 0) {
+			if (state == 1) {
+				_pendingReplacement = false;
+			}
+			return state < 0 ? state : -EAGAIN;
+		}
+
+		std::shared_ptr<FD> identity;
+		try {
+			identity = openMemoryIdentity(_pid);
+		} catch (const std::system_error& error) {
+			return -error.code().value();
+		}
+		state = memoryIdentityState(identity->fd());
+		if (state != 1) {
+			return state < 0 ? state : -ESRCH;
+		}
+		// Recheck the same pidfd after the numeric /proc lookup: a process that
+		// exited during open must not be replaced with a reused PID's address space.
+		state = kernelProcessState(_kernelPidfd->fd());
+		if (state != 1) {
+			return state < 0 ? state : -ESRCH;
+		}
+		_memoryIdentity = std::move(identity);
 
 		processLog.info() << *this << ": replacing process with a new task (with architecture \"" << architectureToString(architecture) << "\")" << processLog.endLog;
 
@@ -469,6 +562,7 @@ void DarlingServer::Process::notifyCheckin(Architecture architecture, bool isFor
 			parent->_notifyListeningKqchannels(NOTE_FORK, nsid());
 		}
 	}
+	return 0;
 };
 
 void DarlingServer::Process::setPendingReplacement() {
@@ -1366,6 +1460,8 @@ void DarlingServer::Process::notifyDead() {
 
 		processLog.info() << *this << ": process dying" << processLog.endLog;
 		_dead = true;
+		_memoryIdentity.reset();
+		_kernelPidfd.reset();
 		threads = _threads;
 
 		// clear out all kqchannels we own
