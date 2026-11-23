@@ -400,3 +400,26 @@ add_dependencies(darlingserver_duct_tape
 target_link_libraries(darlingserver_duct_tape PUBLIC
 	libsimple_darlingserver
 )
+
+# Native boundary regression, built explicitly without starting a server.
+add_executable(darlingserver_wait_handoff_test EXCLUDE_FROM_ALL
+	tests/wait-handoff.c
+	src/thread.c
+	src/locks.c
+)
+target_include_directories(darlingserver_wait_handoff_test PRIVATE
+	internal-include
+	${CMAKE_CURRENT_BINARY_DIR}/../internal-include
+	../include
+	include
+)
+target_compile_options(darlingserver_wait_handoff_test PRIVATE
+	-ffunction-sections -fdata-sections
+)
+target_link_options(darlingserver_wait_handoff_test PRIVATE -Wl,--gc-sections)
+target_link_libraries(darlingserver_wait_handoff_test PRIVATE
+	libsimple_darlingserver
+)
+add_dependencies(darlingserver_wait_handoff_test
+	kernel_mig_generate generate_dserver_rpc_wrappers rtsig_h
+)

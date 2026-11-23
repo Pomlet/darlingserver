@@ -29,6 +29,9 @@ typedef struct lck_spin {
 void dtape_mutex_init(dtape_mutex_t* mutex);
 void dtape_mutex_lock(dtape_mutex_t* mutex);
 void dtape_mutex_unlock(dtape_mutex_t* mutex);
+// Release ownership but leave the native queue lock held. The suspend hook
+// must release the returned lock only after publishing the suspended state.
+libsimple_lock_t* dtape_mutex_unlock_for_suspend(dtape_mutex_t* mutex);
 bool dtape_mutex_try_lock(dtape_mutex_t* mutex);
 void dtape_mutex_assert(dtape_mutex_t* mutex, bool should_be_owned);
 
