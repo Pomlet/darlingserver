@@ -276,8 +276,17 @@ bool copyFile(int lowerFd, int upperFd, const char* name, const struct stat& fro
 		return failed("create", path);
 	}
 
+	// let the kernel copy (a reflink on btrfs or XFS, also through overlayfs).
+	// Where it cannot, the read/write loop goes on from the offsets it reached.
+	ssize_t moved;
+	while ((moved = copy_file_range(in.get(), nullptr, out.get(), nullptr, SSIZE_MAX, 0)) > 0 || (moved < 0 && errno == EINTR)) {
+	}
+
+	// 0 can also mean the kernel copied nothing it could see (virtual files), so the size decides.
+	bool copied = moved == 0 && lseek(out.get(), 0, SEEK_CUR) == from.st_size;
+
 	std::vector<char> buffer(1 << 16);
-	for (;;) {
+	while (!copied) {
 		ssize_t got = read(in.get(), buffer.data(), buffer.size());
 		if (got < 0 && errno == EINTR) {
 			continue;
