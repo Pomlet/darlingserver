@@ -199,11 +199,10 @@ static void testMirror() {
 
 	CHECK(modeOf("m/upper/sub/deeper") == 0750, "a missing directory is created with the lower mode");
 	CHECK(modeOf("m/upper/sub") == 0700, "an existing directory keeps its mode");
-	CHECK(modeOf("m/upper/ro") == 0555 && modeOf("m/upper/ro/inner") == 0700, "a read-only directory gets its mode after its subdirectories");
+	CHECK(modeOf("m/upper/ro") == 0755 && modeOf("m/upper/ro/inner") == 0700, "a read-only directory gets its mode after its subdirectories, writable by the user");
 	CHECK(!exists("m/upper/file") && !exists("m/upper/link"), "files and links are not mirrored");
 	CHECK(linkTarget("m/upper/redirected") == "../outside", "a link in the user's tree stays as it is");
 	outsideUntouched("m/outside", "mirroring does not follow a link in the user's tree");
-	chmod(at("m/upper/ro").c_str(), 0755);
 	chmod(at("m/lower/ro").c_str(), 0755);
 }
 
@@ -292,6 +291,7 @@ static void testCopyWithoutOwners() {
 	// what the user cannot read is left out instead of failing the whole copy (root reads everything)
 	writeFile("n/lower/secret", "secret", 0200, 2000);
 	mkdirs("n/lower/closed", 0300);
+	mkdirs("n/lower/ro", 0555);
 	mkdirs("n/upper");
 	int lower = openDir("n/lower"), upper = openDir("n/upper");
 	bool ok = copyTree(lower, upper, false);
@@ -304,6 +304,7 @@ static void testCopyWithoutOwners() {
 	CHECK(modeOf("n/upper/setuid") == 0755, "the set-user-ID bit is dropped without owners");
 	CHECK(modeOf("n/upper/sub/setgid") == 0755, "the set-group-ID bit is dropped without owners");
 	CHECK(modeOf("n/upper/sub") == 0755, "a directory loses the set-group-ID bit too");
+	CHECK(modeOf("n/upper/ro") == 0755, "a read-only directory stays writable by the user, who owns it");
 	if (geteuid() != 0) {
 		struct stat st;
 		CHECK(!lstatOk("n/upper/secret", st), "a file the user cannot read is not copied");

@@ -14,12 +14,13 @@ temporary directory. It checks:
 - how a prefix path splits into the directory holding it and its name (for `<prefix>.workdir`);
 - which prefix, work and private root directories are accepted, by owner and mode;
 - the directory mirroring done at prefix creation: missing directories are created with the lower
-  mode (a read-only one after its subdirectories), and a symbolic link planted in the upper tree
+  mode plus the user's write permission (a read-only one after its subdirectories), and a symbolic link planted in the upper tree
   where the lower tree has a directory is not followed;
 - the copy mode: new, older, newer and same-time files and links, entries of another kind, and
   symbolic links and a hard link planted in the upper tree that lead out of it. Nothing outside
   the upper tree may change, a file with another hard link is not changed, and a set-group-ID bit is
   kept only on a file the copy created itself, never on existing contents with a matching time.
+  A directory the copy gives the user stays writable by them, even from a read-only lower tree;
 - the stale-link case: a link an older install left (to the host's copy of the same path) where the lower
   tree now has a directory is replaced by it; any other link, whatever its time, is kept and not followed;
 - the fill mode used for the user template: only missing entries are created, existing files, links

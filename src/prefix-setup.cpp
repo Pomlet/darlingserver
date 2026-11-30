@@ -153,8 +153,10 @@ void mirrorBelow(int lowerFd, int upperFd, const std::string& path) {
 		}
 
 		// After the subdirectories, as the lower mode may not let the user create them.
+		// the user keeps write permission on their own copy, so that they can remove
+		// their prefix; a lower root in the Nix store has only read-only directories.
 		struct stat now;
-		if (created && fstat(upper.get(), &now) == 0 && now.st_uid == geteuid() && fchmod(upper.get(), from.st_mode & ALLPERMS) != 0) {
+		if (created && fstat(upper.get(), &now) == 0 && now.st_uid == geteuid() && fchmod(upper.get(), (from.st_mode & ALLPERMS) | S_IWUSR) != 0) {
 			failed("set the permissions of", childPath);
 		}
 	}
@@ -372,7 +374,9 @@ bool copyDirectory(int lowerFd, int upperFd, const char* name, const struct stat
 			return failed("open", path);
 		}
 		created = now.st_uid == geteuid();
-		if (created && ((keepOwners && fchown(upper.get(), from.st_uid, from.st_gid) != 0) || fchmod(upper.get(), copiedMode(from.st_mode)) != 0)) {
+		// a directory left to the user stays writable to them, as in mirrorBelow().
+		mode_t mode = copiedMode(from.st_mode) | (keepOwners ? 0 : S_IWUSR);
+		if (created && ((keepOwners && fchown(upper.get(), from.st_uid, from.st_gid) != 0) || fchmod(upper.get(), mode) != 0)) {
 			return failed("set the owner and permissions of", path);
 		}
 	}
