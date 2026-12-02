@@ -153,7 +153,7 @@ void mirrorBelow(int lowerFd, int upperFd, const std::string& path) {
 		}
 
 		// After the subdirectories, as the lower mode may not let the user create them.
-		// the user keeps write permission on their own copy, so that they can remove
+		// The user keeps write permission on their own copy, so that they can remove
 		// their prefix; a lower root in the Nix store has only read-only directories.
 		struct stat now;
 		if (created && fstat(upper.get(), &now) == 0 && now.st_uid == geteuid() && fchmod(upper.get(), (from.st_mode & ALLPERMS) | S_IWUSR) != 0) {
@@ -278,7 +278,7 @@ bool copyFile(int lowerFd, int upperFd, const char* name, const struct stat& fro
 		return failed("create", path);
 	}
 
-	// let the kernel copy (a reflink on btrfs or XFS, also through overlayfs).
+	// Let the kernel copy (a reflink on btrfs or XFS, also through overlayfs).
 	// Where it cannot, the read/write loop goes on from the offsets it reached.
 	ssize_t moved;
 	while ((moved = copy_file_range(in.get(), nullptr, out.get(), nullptr, SSIZE_MAX, 0)) > 0 || (moved < 0 && errno == EINTR)) {
@@ -374,7 +374,7 @@ bool copyDirectory(int lowerFd, int upperFd, const char* name, const struct stat
 			return failed("open", path);
 		}
 		created = now.st_uid == geteuid();
-		// a directory left to the user stays writable to them, as in mirrorBelow().
+		// A directory left to the user stays writable to them, as in mirrorBelow().
 		mode_t mode = copiedMode(from.st_mode) | (keepOwners ? 0 : S_IWUSR);
 		if (created && ((keepOwners && fchown(upper.get(), from.st_uid, from.st_gid) != 0) || fchmod(upper.get(), mode) != 0)) {
 			return failed("set the owner and permissions of", path);
