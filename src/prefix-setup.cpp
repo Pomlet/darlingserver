@@ -330,6 +330,13 @@ bool copyFile(int lowerFd, int upperFd, const char* name, const struct stat& fro
 	return true;
 }
 
+static bool sameLinkTarget(int lowerFd, int upperFd, const char* name) {
+	char lower[PATH_MAX], upper[PATH_MAX];
+	ssize_t lowerLen = readlinkat(lowerFd, name, lower, sizeof(lower));
+	ssize_t upperLen = readlinkat(upperFd, name, upper, sizeof(upper));
+	return lowerLen >= 0 && lowerLen == upperLen && memcmp(lower, upper, lowerLen) == 0;
+}
+
 bool copySymlink(int lowerFd, int upperFd, const char* name, const struct stat& from, const std::string& path) {
 	std::vector<char> target(from.st_size > 0 ? from.st_size + 1 : 4096);
 	ssize_t len = readlinkat(lowerFd, name, target.data(), target.size());
@@ -464,9 +471,13 @@ bool copyEntry(int lowerFd, int upperFd, const char* name, const std::string& pa
 		if (newer < 0) {
 			// the prefix has a newer one; keep it
 			return true;
-		} else if (newer == 0) {
+		} else if (newer == 0 && S_ISREG(from.st_mode)) {
 			// presumably the same; refresh the attributes in case they changed
-			return S_ISREG(from.st_mode) ? updateFileAttributes(upperFd, name, from, to, path) : setLinkAttributes(upperFd, name, from, path);
+			return updateFileAttributes(upperFd, name, from, to, path);
+		} else if (newer == 0 && sameLinkTarget(lowerFd, upperFd, name)) {
+			// Links of an image built reproducibly all carry the same time, so only the target tells
+			// whether a new image moved them (to the files of a new build).
+			return setLinkAttributes(upperFd, name, from, path);
 		}
 		if (unlinkat(upperFd, name, 0) != 0) {
 			if (changedMeanwhile(errno)) {

@@ -212,6 +212,9 @@ static void testCopy() {
 	mkdirs("c/lower/dir", 0750);
 	writeFile("c/lower/dir/file", "lower file", 0640, 2000);
 	makeLink("file", "c/lower/dir/link", 2000);
+	// links of a reproducible image all carry the same time, whichever build they point to
+	makeLink("/store/new-build/lib", "c/lower/moved-link", 1);
+	makeLink("/store/same-build/lib", "c/lower/same-link", 1);
 	writeFile("c/lower/newer", "lower newer", 0644, 3000);
 	writeFile("c/lower/older", "lower older", 0644, 1500);
 	writeFile("c/lower/same", "lower same", 0755, 2000);
@@ -237,6 +240,8 @@ static void testCopy() {
 	writeFile("c/upper/older", "kept by the user", 0600, 1600);
 	writeFile("c/upper/same", "the user's own", 0600, 2000);
 	writeFile("c/upper/setid-same", "the user's own", 0644, 2000);
+	makeLink("/store/old-build/lib", "c/upper/moved-link", 1);
+	makeLink("/store/same-build/lib", "c/upper/same-link", 1);
 	// a hard link to a file outside, with the time of the lower file
 	writeFile("c/outside/hardlinked", "outside", 0600, 2000);
 	if (link(at("c/outside/hardlinked").c_str(), at("c/upper/linked").c_str()) != 0) {
@@ -263,6 +268,8 @@ static void testCopy() {
 		"a new file gets the lower contents, mode and time");
 	CHECK(modeOf("c/upper/dir") == 0750, "a new directory gets the lower mode");
 	CHECK(linkTarget("c/upper/dir/link") == "file", "a new link gets the lower target");
+	CHECK(linkTarget("c/upper/moved-link") == "/store/new-build/lib", "a link with the same time but another target is replaced");
+	CHECK(linkTarget("c/upper/same-link") == "/store/same-build/lib", "a link with the same time and target stays");
 	CHECK(readFile("c/upper/newer") == "lower newer" && lstatOk("c/upper/newer", st) && st.st_mtime == 3000, "an older file is replaced");
 	CHECK(readFile("c/upper/older") == "kept by the user" && modeOf("c/upper/older") == 0600, "a newer file is kept");
 	CHECK(readFile("c/upper/same") == "the user's own" && modeOf("c/upper/same") == 0755, "a file with the same time gets the lower mode");
