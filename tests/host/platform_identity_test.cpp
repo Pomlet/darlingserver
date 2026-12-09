@@ -127,10 +127,10 @@ int main(int argc, char** argv) {
 		auto current = identity.current();
 		CHECK(current.version == DSERVER_PLATFORM_IDENTITY_VERSION && current.size == sizeof(current), "defaults: version and size filled in");
 		CHECK(current.generation == 0 && current.present == 0, "defaults: generation 0, nothing present");
+		CHECK(std::strcmp(current.model, "Darling1,1") == 0, "defaults: model Darling1,1");
+		CHECK(current.board_id[0] == 0, "defaults: no board ID");
 #if __x86_64__ || __i386__
-		CHECK(std::strcmp(current.model, "MacBookPro16,1") == 0, "defaults: model MacBookPro16,1");
-		CHECK(std::strcmp(current.product_name, "MacBookPro16,1") == 0, "defaults: product name MacBookPro16,1");
-		CHECK(std::strcmp(current.board_id, "Mac-E1008331FDC96864") == 0, "defaults: board ID of MacBookPro16,1");
+		CHECK(std::strcmp(current.product_name, "Darling1,1") == 0, "defaults: product name Darling1,1");
 #endif
 		CHECK(std::memcmp(current.platform_uuid, expectedUUID, 16) == 0, "defaults: derived UUID");
 		CHECK(std::strcmp(current.serial_number, expectedSerial) == 0, "defaults: derived serial");

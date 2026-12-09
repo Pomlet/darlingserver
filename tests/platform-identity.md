@@ -13,7 +13,7 @@ tests/run-host.sh platform_identity   # machine ID parsing, derivation, defaults
 - that the default UUID and serial number match an HMAC-SHA256 computed independently (with
   Python's `hmac` module) for a made-up machine ID, that the UUID is RFC 4122 version 4, and that
   it differs from the machine ID;
-- the defaults (MacBookPro16,1 and its board ID on x86, no brand string or memory size, and no
+- the defaults (model Darling1,1, no board ID, no brand string or memory size, and no
   ROM, MLB serial number, system ID or provisioning UDID), also without a machine ID;
 - that complete, empty and partial pushes are accepted and fall back to the defaults for what
   they leave out;

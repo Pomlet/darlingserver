@@ -481,9 +481,9 @@ typedef struct dserver_system_config {
  *
  * Until the first push, and for every key a push leaves out, darlingserver uses
  * its defaults:
- *   - `model`: MacBookPro16,1 on x86_64 and i386, Mac14,2 on arm64;
+ *   - `model`: Darling1,1, a model of Darling's own rather than a real Mac's;
  *   - `product_name`: the default model on x86_64 and i386, none on arm64;
- *   - `board_id`: Mac-E1008331FDC96864 on x86_64 and i386, none on arm64;
+ *   - `board_id`: none;
  *   - `platform_uuid`: derived from the host's machine ID (see below);
  *   - `serial_number`: "DARLING-" and 8 hex digits from the same derivation;
  *   - `cpu_brand_string`, `memory_size`: none, so the host's values are used;

@@ -45,20 +45,18 @@ static const uint8_t darlingApplicationID[16] = {
 	0xea, 0xa5, 0x77, 0xe8, 0x50, 0x5a, 0x4d, 0x80, 0xbd, 0xfc, 0x83, 0x0d, 0x3e, 0xda, 0x32, 0x18,
 };
 
+// A model of its own rather than a real Mac's, in the same "<name><major>,<minor>" form, so
+// nothing reads this platform as Apple hardware; like the serial number, it names Darling.
+// Intel Macs also publish the model as the product name; there is no "Mac-" board ID to claim.
+static const char defaultModel[] = "Darling1,1";
 #if __x86_64__ || __i386__
-// a 16-inch MacBook Pro (2019), one of the Intel models macOS 26 supports
-static const char defaultModel[] = "MacBookPro16,1";
-static const char defaultProductName[] = "MacBookPro16,1";
-static const char defaultBoardID[] = "Mac-E1008331FDC96864";
+static const char defaultProductName[] = "Darling1,1";
 #elif __aarch64__
-// a MacBook Air (M2, 2022); Apple silicon Macs have no "Mac-" board ID and use a marketing
-// name as the product name, which is not synthesized
-static const char defaultModel[] = "Mac14,2";
 static const char defaultProductName[] = "";
-static const char defaultBoardID[] = "";
 #else
 	#error Unknown architecture
 #endif
+static const char defaultBoardID[] = "";
 
 static const char serialPrefix[] = "DARLING-";
 
